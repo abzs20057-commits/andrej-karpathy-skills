@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Semiconductor &amp; S&amp;P 500 — 6-Month Protection Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #3fb950;
+      --red: #f85149;
+      --yellow: #d29922;
+      --blue: #58a6ff;
+      --purple: #bc8cff;
+      --orange: #ffa657;
+      --teal: #39d353;
+      --pink: #ff7b72;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    header h1 { font-size: 18px; font-weight: 600; }
+    header h1 span { color: var(--blue); }
+    .badge {
+      background: #1f2937;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge b { color: var(--yellow); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+      padding: 20px 24px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .card h2 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 12px;
+    }
+    .col-12 { grid-column: span 12; }
+    .col-8  { grid-column: span 8; }
+    .col-6  { grid-column: span 6; }
+    .col-4  { grid-column: span 4; }
+    .col-3  { grid-column: span 3; }
+    @media (max-width: 900px) {
+      .col-8, .col-6, .col-4, .col-3 { grid-column: span 12; }
+    }
+    canvas { max-width: 100%; }
+    /* Stat cards row */
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .stat {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .stat .label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .stat .value { font-size: 18px; font-weight: 700; }
+    .stat .sub   { font-size: 11px; margin-top: 2px; }
+    .up   { color: var(--green); }
+    .down { color: var(--red); }
+    .warn { color: var(--yellow); }
+    /* Hedge signals */
+    .signals {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 8px;
+    }
+    .signal {
+      border-radius: 6px;
+      padding: 10px 12px;
+      text-align: center;
+      border: 1px solid transparent;
+    }
+    .signal .ticker { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .signal .action { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+    .signal.buy-put  { background: rgba(248,81,73,0.12); border-color: rgba(248,81,73,0.35); }
+    .signal.hold     { background: rgba(210,153,34,0.12); border-color: rgba(210,153,34,0.35); }
+    .signal.buy-call { background: rgba(63,185,80,0.12); border-color: rgba(63,185,80,0.35); }
+    .signal.buy-put  .action { color: var(--red); }
+    .signal.hold     .action { color: var(--yellow); }
+    .signal.buy-call .action { color: var(--green); }
+    /* Heatmap table */
+    table.heatmap {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.heatmap th, table.heatmap td {
+      padding: 7px 10px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    table.heatmap th { color: var(--muted); font-weight: 600; background: #0d1117; }
+    table.heatmap td { font-weight: 600; }
+    /* Stock table */
+    table.stocks {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.stocks th, table.stocks td {
+      padding: 8px 10px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+    }
+    table.stocks th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; }
+    table.stocks td:first-child, table.stocks th:first-child { text-align: left; }
+    table.stocks tr:last-child td { border-bottom: none; }
+    .pill {
+      display: inline-block;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .pill.low  { background: rgba(63,185,80,0.15);  color: var(--green); }
+    .pill.med  { background: rgba(210,153,34,0.15); color: var(--yellow); }
+    .pill.high { background: rgba(248,81,73,0.15);  color: var(--red); }
+    .note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Semiconductor &amp; <span>S&amp;P 500</span> — 6-Month Protection Dashboard</h1>
+  <div class="badge">Projection window: <b>Jun – Dec 2026</b> &nbsp;|&nbsp; Updated: May 29, 2026 &nbsp;|&nbsp; ⚠ Simulated data for illustration</div>
+</header>
+
+<div class="grid">
+
+  <!-- KPI strip -->
+  <div class="card col-12">
+    <h2>Key Metrics — Current Snapshot</h2>
+    <div class="stat-row" id="kpiStrip"></div>
+  </div>
+
+  <!-- S&P 500 projection -->
+  <div class="card col-8">
+    <h2>S&amp;P 500 — 6-Month Projection with Confidence Band</h2>
+    <canvas id="spxChart" height="220"></canvas>
+    <p class="note">Shaded band = ±1σ scenario range. Dashed line = base-case projection.</p>
+  </div>
+
+  <!-- VIX / Volatility -->
+  <div class="card col-4">
+    <h2>Implied Volatility (VIX Proxy)</h2>
+    <canvas id="vixChart" height="220"></canvas>
+    <p class="note">VIX &gt; 25 = elevated risk. Current: <b id="vixNow" class="warn"></b></p>
+  </div>
+
+  <!-- Semiconductor multi-line -->
+  <div class="card col-12">
+    <h2>Semiconductor Stocks — Normalised Price (Base = 100 at Jun 1 2026)</h2>
+    <canvas id="semiChart" height="180"></canvas>
+    <p class="note">Projected indexed performance. Divergence from 100 = gain/loss vs entry.</p>
+  </div>
+
+  <!-- Portfolio protection signals -->
+  <div class="card col-6">
+    <h2>Portfolio Protection Signals</h2>
+    <div class="signals" id="signals"></div>
+    <p class="note">BUY PUT = hedge downside &nbsp;|&nbsp; HOLD = monitor &nbsp;|&nbsp; BUY CALL = add upside exposure</p>
+  </div>
+
+  <!-- Drawdown risk -->
+  <div class="card col-6">
+    <h2>Max Drawdown Risk (6-Month Horizon)</h2>
+    <canvas id="drawdownChart" height="200"></canvas>
+  </div>
+
+  <!-- Correlation heatmap -->
+  <div class="card col-6">
+    <h2>Correlation vs S&amp;P 500 (30-day rolling, projected)</h2>
+    <canvas id="corrChart" height="200"></canvas>
+  </div>
+
+  <!-- Stock stats table -->
+  <div class="card col-6">
+    <h2>Stock Summary — Projections &amp; Risk</h2>
+    <table class="stocks" id="stockTable"></table>
+    <p class="note">Beta vs SPX &bull; 6M projected return &bull; Drawdown risk level</p>
+  </div>
+
+</div>
+
+<script src="dashboard.js"></script>
+</body>
+</html>
